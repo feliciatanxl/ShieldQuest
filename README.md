@@ -30,7 +30,7 @@ Open `src/game/maps/neighbourhood.tmj` in Tiled to edit the 64×32 isometric gro
 
 ## Story chapters
 
-Enter the game and open **Menu → Story Chapters → Chapter 1 — The Minimart Mystery**. Choose **Relaxed** for elapsed time with no limit, **Normal** for 15 minutes, or **Challenge** for 10 minutes, then select **Play Solo**.
+From the title screen, choose **Play Chapters → Chapter 1 — The Minimart Mystery**. Choose **Relaxed** for elapsed time with no limit, **Normal** for 15 minutes, or **Challenge** for 10 minutes, then select **Play Solo**. **Explore Neighbourhood** opens the separate neighbourhood adventure.
 
 Press **Continue** to advance each scene with the mouse, touch, Enter, or Space. At the end of the shopkeeper's briefing, the timer appears and the investigation and witness objectives become active. Walk to contextual prompts to inspect evidence or interview witnesses. Use **Notebook** to review sources, see open questions, and reconstruct the incident.
 

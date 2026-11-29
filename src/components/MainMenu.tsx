@@ -1,8 +1,8 @@
 import { BookOpen, Database, MapPin, Play, Sparkles } from 'lucide-react'
 import { Button, ShieldMark } from './ui'
 
-export function MainMenu({ canContinue, storageAvailable, onStart, onContinue, onClassroom, onFacilitator }: {
-  canContinue: boolean; storageAvailable: boolean; onStart: () => void; onContinue: () => void
+export function MainMenu({ canContinue, storageAvailable, onChapters, onNewNeighbourhood, onContinue, onClassroom, onFacilitator }: {
+  canContinue: boolean; storageAvailable: boolean; onChapters: () => void; onNewNeighbourhood: () => void; onContinue: () => void
   onClassroom?: () => void; onFacilitator?: () => void
 }) {
   return <main className="main-menu">
@@ -18,8 +18,11 @@ export function MainMenu({ canContinue, storageAvailable, onStart, onContinue, o
         <div className="menu-divider" aria-hidden="true"><span /><Sparkles size={15} /><span /></div>
         <p className="menu-description">A neighbourhood adventure about choices, courage and looking out for one another.</p>
         <div className="menu-actions">
-          <Button className="primary" onClick={onStart}><Play size={18} fill="currentColor" /> Start new game</Button>
-          <Button className="outline" disabled={!canContinue} onClick={onContinue}><BookOpen size={17} /> Continue</Button>
+          <Button className="primary" onClick={onChapters}><Play size={18} fill="currentColor" /> Play Chapters</Button>
+          {canContinue && <Button className="outline" onClick={onContinue}><BookOpen size={17} /> Continue</Button>}
+          <Button className="outline" onClick={onNewNeighbourhood}>
+            <MapPin size={17} /> {canContinue ? 'New Neighbourhood Game' : 'Explore Neighbourhood'}
+          </Button>
         </div>
         {onClassroom && <div className="menu-classroom-actions">
           <Button className="outline" onClick={onClassroom}>Join Classroom</Button>

@@ -157,12 +157,8 @@ export async function verifySolo(page: BrowserPage, status: (phase: string) => v
   const completionHistory = () => evaluate(`Object.keys(localStorage).filter(key => key.startsWith('shieldquest.chapter-completion.v1:'))
     .map(key => JSON.parse(localStorage.getItem(key)))`) as Promise<ChapterCompletion[]>
 
-  status('new game')
-  await click('Start new game')
-  await click('Confirm character')
-  await click('Skip tutorial')
-  await click('Menu')
-  await click('Story Chapters')
+  status('chapter selection from the title')
+  await click('Play Chapters')
   await visible('Coming soon')
   assert.equal(await evaluate("Array.from(document.querySelectorAll('button')).some(button => button.textContent.trim() === 'Chapter 2')"), false)
   await click('Chapter 1 — The Minimart Mystery')

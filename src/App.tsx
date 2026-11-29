@@ -85,6 +85,7 @@ export default function App() {
   const [soloChapter, setSoloChapter] = useState<{ chapter: ChapterDefinition; difficulty: Difficulty } | null>(null)
   const [soloAttempt, setSoloAttempt] = useState(0)
   const [chapterScene, setChapterScene] = useState(false)
+  const classroomFromChapters = useRef(false)
   const locked = useRef(false)
   const houseClock = useRef<number | undefined>(undefined)
   const [nearby, setNearby] = useState<Hotspot | null>(null)
@@ -209,10 +210,14 @@ export default function App() {
     return () => cleanup.forEach(remove => remove())
   }, [bridge])
 
-  function start(avatar: Avatar) {
+  function createSave(avatar: Avatar) {
     const fresh = newSave(avatar)
     fresh.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     persist(fresh)
+  }
+
+  function startNeighbourhood(avatar: Avatar) {
+    createSave(avatar)
     setScreen('play')
   }
 
@@ -345,7 +350,12 @@ export default function App() {
       : { type: 'panel', panel, fromMenu })
   }
 
-  const closeClassroom = () => setOverlay(screen === 'play' ? { type: 'chapters' } : null)
+  function openClassroomPanel(type: 'classroom' | 'facilitator', fromChapters: boolean) {
+    classroomFromChapters.current = fromChapters
+    setOverlay({ type })
+  }
+
+  const closeClassroom = () => setOverlay(classroomFromChapters.current ? { type: 'chapters' } : null)
   function leaveCompletedChapter(destination: Location, selectedId?: string) {
     const previous = current.current ?? newSave(presets[0].avatar)
     const position = destination === 'House' ? previous.escapeRoom.position ?? HOUSE_SPAWN
@@ -377,7 +387,30 @@ export default function App() {
         </Suspense>
         : null)
 
-  if (screen === 'play' && save && soloChapter) return <Suspense fallback={<LoadingPanel title={soloChapter.chapter.title} onClose={() => setSoloChapter(null)} />}>
+  const completedSolo = new Set(overlay?.type === 'chapters'
+    ? chapters.filter(chapter => guardian?.chapters[chapter.id]?.completions || hasSoloCompletion(chapter.id)).map(chapter => chapter.id)
+    : [])
+  const chapterSelection = overlay?.type === 'chapters' && <ChapterSelection selectedId={overlay.selectedId} multiplayerEndpoint={multiplayer?.url}
+    completedSolo={completedSolo}
+    completedOnline={new Set(Object.keys(readOnlineProgression(multiplayer?.url)?.chapters ?? {}))}
+    onClassroom={() => openClassroomPanel('classroom', true)} onFacilitator={() => openClassroomPanel('facilitator', true)}
+    onSolo={(chapter, difficulty) => {
+      if (!mayPlayChapter(chapter, 'solo', completedSolo)) return
+      if (current.current) saveCheckpoint()
+      else createSave(presets[0].avatar)
+      setNearby(null)
+      setOverlay({ type: 'chapters', selectedId: chapter.id })
+      setSoloChapter({ chapter, difficulty })
+    }} onLobby={(chapter, mode) => setOverlay({ type: 'chapter-lobby', chapter, mode })}
+    onClose={() => screen === 'play' ? openPanel('menu') : setOverlay(null)} />
+  const ordinaryChapterLobby = overlay?.type === 'chapter-lobby' && !overlay.classroom && multiplayer &&
+    <Suspense fallback={<LoadingPanel title="Chapter lobby" onClose={closeChapterLobby} />}>
+      <MultiplayerLobby mode={overlay.mode} endpoint={multiplayer} avatar={save?.avatar ?? presets[0].avatar} chapter={overlay.chapter} onClose={closeChapterLobby}
+        onChapterScene={setChapterScene} reducedMotion={save?.reducedMotion}
+        onChapterReturn={leaveCompletedChapter} onChapterReplay={() => leaveCompletedChapter('Neighbourhood', overlay.chapter.id)} />
+    </Suspense>
+
+  if (save && soloChapter) return <Suspense fallback={<LoadingPanel title={soloChapter.chapter.title} onClose={() => setSoloChapter(null)} />}>
     <ChapterSolo key={soloAttempt} {...soloChapter} save={{ ...save, avatar: soloAvatar }} progression={guardian} onProgression={setGuardian} onExit={() => setSoloChapter(null)}
       onReturn={leaveCompletedChapter} onReplay={() => setSoloAttempt(attempt => attempt + 1)} />
   </Suspense>
@@ -395,26 +428,9 @@ export default function App() {
       <Suspense fallback={<LoadingPanel title="House lobby" onClose={closeLobby} />}>
         <MultiplayerLobby mode={overlay.mode} endpoint={multiplayer} avatar={save.avatar} onClose={closeLobby} />
       </Suspense>}
-    {overlay?.type === 'chapters' && <ChapterSelection selectedId={overlay.selectedId} multiplayerEndpoint={multiplayer?.url}
-      completedSolo={new Set(chapters.filter(chapter => guardian?.chapters[chapter.id]?.completions || hasSoloCompletion(chapter.id)).map(chapter => chapter.id))}
-      completedOnline={new Set(Object.keys(readOnlineProgression(multiplayer?.url)?.chapters ?? {}))}
-      onClassroom={() => setOverlay({ type: 'classroom' })} onFacilitator={() => setOverlay({ type: 'facilitator' })}
-      onSolo={(chapter, difficulty) => {
-        const completed = new Set(chapters.filter(entry => guardian?.chapters[entry.id]?.completions || hasSoloCompletion(entry.id)).map(entry => entry.id))
-        if (!mayPlayChapter(chapter, 'solo', completed)) return
-        saveCheckpoint()
-        setNearby(null)
-        setOverlay({ type: 'chapters', selectedId: chapter.id })
-        setSoloChapter({ chapter, difficulty })
-      }} onLobby={(chapter, mode) => setOverlay({ type: 'chapter-lobby', chapter, mode })}
-      onClose={() => openPanel('menu')} />}
+    {chapterSelection}
     {classroomOverlay}
-    {overlay?.type === 'chapter-lobby' && !overlay.classroom && multiplayer &&
-      <Suspense fallback={<LoadingPanel title="Chapter lobby" onClose={closeChapterLobby} />}>
-        <MultiplayerLobby mode={overlay.mode} endpoint={multiplayer} avatar={save.avatar} chapter={overlay.chapter} onClose={closeChapterLobby}
-          onChapterScene={setChapterScene} reducedMotion={save.reducedMotion}
-          onChapterReturn={leaveCompletedChapter} onChapterReplay={() => leaveCompletedChapter('Neighbourhood', overlay.chapter.id)} />
-      </Suspense>}
+    {ordinaryChapterLobby}
     {overlay?.type === 'house-inspect' && <HouseInspection object={overlay.object} progress={save.escapeRoom}
       onAction={applyHouseAction} onClose={() => setOverlay(null)} />}
     {overlay?.type === 'house-inventory' && <HouseInventory progress={save.escapeRoom}
@@ -459,17 +475,21 @@ export default function App() {
     {!storageAvailable && <p className="storage-warning" role="status">Browser storage is unavailable. Progress will last for this session.</p>}
   </main>
 
-  return <div className={'game-shell menu-shell ' + (screen === 'customise' ? 'character-shell' : '')}>
+  return <div className={'game-shell' + (!chapterScene ? ' menu-shell' : '') + (screen === 'customise' ? ' character-shell' : '')}>
     {!chapterScene && <>
-      {!classroomOverlay && <GameCanvas launch={{ bridge, avatar: presets[0].avatar, position: START, preview: true, reducedMotion: true }} />}
+      {!classroomOverlay && !ordinaryChapterLobby && <GameCanvas launch={{ bridge, avatar: presets[0].avatar, position: START, preview: true, reducedMotion: true }} />}
       <div className="menu-veil" aria-hidden="true" />
       {screen === 'menu' ? <MainMenu canContinue={!!save} storageAvailable={storageAvailable}
-        onClassroom={multiplayer ? () => setOverlay({ type: 'classroom' }) : undefined}
-        onFacilitator={multiplayer ? () => setOverlay({ type: 'facilitator' }) : undefined}
-        onStart={() => save ? setConfirm(true) : setScreen('customise')} onContinue={() => save && setScreen('play')} />
-        : <main className="custom-main"><CharacterCustomizer initial={presets[0].avatar} onBack={() => setScreen('menu')} onConfirm={start} /></main>}
+        onClassroom={multiplayer ? () => openClassroomPanel('classroom', false) : undefined}
+        onFacilitator={multiplayer ? () => openClassroomPanel('facilitator', false) : undefined}
+        onChapters={() => setOverlay({ type: 'chapters' })}
+        onNewNeighbourhood={() => save ? setConfirm(true) : setScreen('customise')}
+        onContinue={() => save && setScreen('play')} />
+        : <main className="custom-main"><CharacterCustomizer initial={presets[0].avatar} onBack={() => setScreen('menu')} onConfirm={startNeighbourhood} /></main>}
     </>}
+    {chapterSelection}
     {classroomOverlay}
+    {ordinaryChapterLobby}
     {confirm && <Modal title="Start a new game?" onClose={() => setConfirm(false)}>
       <p>Your saved adventure will be replaced when you confirm a new character.</p>
       <div className="modal-actions">

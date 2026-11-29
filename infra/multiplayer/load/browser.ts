@@ -21,7 +21,7 @@ const origin = 'http://127.0.0.1:5180'
 const soloOnly = ['solo', 'solo-resume'].includes(process.argv.slice(2).join(','))
 const persistentSolo = soloOnly ? process.env.SHIELDQUEST_BROWSER_PROFILE : undefined
 const separateBrowser = soloOnly || process.argv.slice(2).join(',') === 'picker'
-const lobbyPort = separateBrowser ? 8792 : 8791
+const lobbyPort = soloOnly ? 8792 : 8791
 const debugPort = separateBrowser ? 9238 : 9237
 const url = 'ws://127.0.0.1:' + lobbyPort
 const telemetry = new LoadTelemetry()
@@ -621,16 +621,26 @@ try {
         current = `chapter picker and wardrobe at ${width}px`
         const page = await openPage(width)
         await page.send('Page.bringToFront')
-        await page.click('Start new game', false)
-        await page.click('Confirm character', false)
-        await page.click('Skip tutorial', false)
-        await page.click('Menu', false)
-        await page.click('Story Chapters', false)
+        await page.click('Play Chapters', false)
         await page.eventually(() => page.evaluate('document.querySelector(".chapter-availability-list")?.textContent.includes("Coming soon")'), 'coming-soon chapter list')
         assert(await page.evaluate('document.querySelector("dialog").scrollWidth <= innerWidth'))
         await page.click('Chapter 1 — The Minimart Mystery')
         await page.visible('Play Solo')
+        current = `chapter picker opens multiplayer at ${width}px`
+        await page.click('Create Room', false)
+        current = `title-screen host connects at ${width}px`
+        await page.visible('Connected to lobby server')
+        await page.fill('Display Name', 'Chapter Host')
+        await page.click('Create Room', false)
+        await page.visible('Copy Room Code')
+        await page.click('Leave Room', false)
+        await page.visible('Play Solo')
+        current = `neighbourhood wardrobe at ${width}px`
         await page.click('Close', false)
+        await page.click('Explore Neighbourhood', false)
+        await page.click('Confirm character', false)
+        await page.click('Skip tutorial', false)
+        await page.click('Menu', false)
         await page.click('Guardian Shop', false)
         await page.click('Preview Trail Satchel')
         await page.eventually(() => page.evaluate('document.querySelector("[aria-label=\'Preview Trail Satchel\']")?.getAttribute("aria-pressed") === "true"'), 'selected satchel preview')
