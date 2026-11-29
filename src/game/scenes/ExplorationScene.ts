@@ -1,13 +1,17 @@
 import Phaser from 'phaser'
-import type { Avatar } from '../../state/avatar'
+import type { Avatar, Facing } from '../../state/avatar'
 import type { Point } from '../../state/saveGame'
+import type { CinematicActor } from '../../chapters/cutscene'
+import { createCinematicStage } from '../cinematicStage'
 import { Actor } from '../entities/Actor'
-import { type GameBridge, type Hotspot } from '../events'
-import { canStand, project, screenMovement } from '../isometric'
+import { RemotePlayers, type RemotePose } from '../entities/RemotePlayers'
+import { isEvidenceHotspot, type ChapterHotspot, type GameBridge, type Hotspot, type HotspotId } from '../events'
+import { canStand, depthAt, project, screenMovement } from '../isometric'
 import { joystickSpeed } from '../joystick'
 import { isResident, residents } from '../residentData'
 import { SHOP_DOOR, SHOP_SPAWN, type Location } from '../locations'
 import type { WorldLayout } from '../world'
+import { isWorldLocation, runSpeed, walkSpeed, type MovementPose } from '../../multiplayer/movement'
 
 export type Launch = {
   avatar: Avatar
@@ -15,13 +19,16 @@ export type Launch = {
   bridge: GameBridge
   position: Point
   preview?: boolean
+  interactions?: readonly HotspotId[]
+  chapterHotspots?: readonly ChapterHotspot[]
+  allowCinematics?: boolean
+  entryLocked?: boolean
+  worldFacing?: Facing
+  remotePlayers?: (at: number) => readonly RemotePose[]
   reducedMotion: boolean
 }
 
 type KeyName = 'W' | 'A' | 'S' | 'D' | 'UP' | 'LEFT' | 'DOWN' | 'RIGHT' | 'SHIFT'
-const WALK_SPEED = 3.05
-const RUN_SPEED = 5.25
-
 export abstract class ExplorationScene extends Phaser.Scene {
   private world!: WorldLayout
   private player?: Actor
@@ -34,6 +41,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private travelled = 0
   private releaseScene?: () => void
   private cameraFocus?: Phaser.GameObjects.Zone
+  private cinematicActive = false
+  private evidenceGlint?: Phaser.GameObjects.Graphics
+  private remotePlayers?: RemotePlayers
 
   constructor(protected launch: Launch, private location: Location, private fallback: Point) {
     super(location)
@@ -50,26 +60,39 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.player = undefined
     this.keys = undefined
     this.cameraFocus = undefined
+    this.cinematicActive = false
+    this.evidenceGlint = undefined
     this.nearby = null
-    this.locked = false
+    this.locked = !!this.launch.entryLocked
     this.transitioning = false
     this.touch = { x: 0, y: 0 }
     this.checkpointTime = 0
     this.travelled = 0
     const { bridge, preview } = this.launch
     const cleanups: Array<() => void> = []
+    const actors = new Map<CinematicActor, Actor>()
+    const lifetime = new AbortController()
     this.world = this.createWorld()
+    this.remotePlayers = this.launch.remotePlayers && new RemotePlayers(this, this.location, this.launch.remotePlayers)
+    if (this.launch.chapterHotspots) {
+      const hotspots = this.launch.chapterHotspots.filter(spot => spot.location === this.location)
+      this.world = { ...this.world, hotspots: [...this.world.hotspots, ...hotspots] }
+      if (hotspots.length) this.evidenceGlint = this.add.graphics()
+    }
     for (const { id, at } of this.world.hotspots) {
-      if (isResident(id)) new Actor(this, 'resident-' + id, residents[id], at)
+      if (isResident(id)) actors.set(id, new Actor(this, 'resident-' + id, residents[id], at))
     }
     if (!preview) {
       const requested = data?.position ?? this.launch.position
       const spawn = canStand(requested, this.world.size, this.world.collisions) ? requested : this.fallback
       this.player = new Actor(this, 'player', this.launch.avatar, spawn)
+      if (this.launch.worldFacing) this.player.pose(this.launch.worldFacing)
+      actors.set('player', this.player)
       if (this.location !== 'Minimart') this.cameraFocus = this.add.zone(0, 0, 1, 1)
       this.moveCamera()
       const keys = this.input.keyboard
       if (keys) {
+        if (this.locked) keys.disableGlobalCapture()
         this.keys = keys.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT,SHIFT') as Record<KeyName, Phaser.Input.Keyboard.Key>
         keys.addKey('E').on('down', (_key: Phaser.Input.Keyboard.Key, event: KeyboardEvent) => {
           if (!event.repeat) this.interact()
@@ -99,6 +122,16 @@ export abstract class ExplorationScene extends Phaser.Scene {
           this.player?.setAvatar(avatar)
         }),
       )
+      if (this.launch.remotePlayers) cleanups.push(bridge.on('worldCorrection', pose => {
+        if (!this.player) return
+        this.launch.worldFacing = pose.facing
+        if (pose.location !== this.location) this.changeLocation(pose.location, pose)
+        else if (canStand(pose, this.world.size, this.world.collisions)) {
+          this.player.sync(pose, pose.facing)
+          this.moveCamera()
+          this.updateProximity()
+        }
+      }))
       this.checkpoint()
       bridge.emit('ready', undefined)
       if (data?.position && !this.launch.reducedMotion) {
@@ -113,9 +146,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.layout()
     const scale = this.scale
     const events = this.events
-    scale.on(Phaser.Scale.Events.RESIZE, this.layout, this)
-    cleanups.push(() => scale.off(Phaser.Scale.Events.RESIZE, this.layout, this))
+    const resize = () => { if (!this.cinematicActive) this.layout() }
+    scale.on(Phaser.Scale.Events.RESIZE, resize)
+    cleanups.push(() => scale.off(Phaser.Scale.Events.RESIZE, resize))
     const release = () => {
+      lifetime.abort()
       cleanups.forEach(cleanup => cleanup())
       events.off(Phaser.Scenes.Events.SHUTDOWN, release)
       events.off(Phaser.Scenes.Events.DESTROY, release)
@@ -124,6 +159,30 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.releaseScene = release
     events.once(Phaser.Scenes.Events.SHUTDOWN, release)
     events.once(Phaser.Scenes.Events.DESTROY, release)
+    if (this.launch.allowCinematics && !preview) {
+      const announceStage = () => bridge.emit('stageReady', { location: this.location, open: (extras = []) => {
+        lifetime.signal.throwIfAborted()
+        if (this.cinematicActive || this.transitioning) throw new Error('The scene is busy')
+        const wasLocked = this.locked
+        const stage = createCinematicStage(this, actors, this.world.hotspots, extras, this.launch.reducedMotion, lifetime.signal, () => {
+          this.cinematicActive = false
+          this.evidenceGlint?.setVisible(true)
+          this.layout()
+          if (!this.launch.remotePlayers) bridge.emit('lock', wasLocked)
+          this.updateProximity()
+        })
+        this.cinematicActive = true
+        this.evidenceGlint?.setVisible(false)
+        bridge.emit('lock', true)
+        return stage
+      } })
+      if (this.transitioning) {
+        const event = Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE
+        const camera = this.cameras.main
+        camera.once(event, announceStage)
+        cleanups.push(() => { camera.off(event, announceStage) })
+      } else announceStage()
+    }
   }
 
   private follow() {
@@ -156,8 +215,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
+    if (this.remotePlayers) this.remotePlayers.update(performance.now())
     const { player, keys } = this
-    if (!player) return
+    if (!player || this.cinematicActive) return
     if (this.locked || this.transitioning) {
       player.move(player.position, 0, this.touch)
       return
@@ -169,7 +229,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       sy = Number(keys.S.isDown || keys.DOWN.isDown) - Number(keys.W.isDown || keys.UP.isDown)
     }
     const direction = screenMovement(sx, sy, 1)
-    const speed = touchStrength ? joystickSpeed(touchStrength, WALK_SPEED, RUN_SPEED) : keys?.SHIFT.isDown ? RUN_SPEED : WALK_SPEED
+    const speed = touchStrength ? joystickSpeed(touchStrength, walkSpeed, runSpeed) : keys?.SHIFT.isDown ? runSpeed : walkSpeed
     const step = Math.min(delta, 50) / 1000 * speed
     const { x, y } = player.position
     const next = { x, y }
@@ -179,6 +239,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
     if (canStand({ x: next.x, y: y + dy }, this.world.size, this.world.collisions)) next.y += dy
     const moved = Math.hypot(next.x - x, next.y - y)
     player.move(next, moved, { x: sx, y: sy })
+    const pose = this.worldPose(moved > 0)
+    if (pose) this.launch.bridge.emit('playerPose', pose)
     if (moved) {
       this.travelled += moved
       this.moveCamera()
@@ -186,6 +248,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
       this.checkpointTime += delta
     }
     if (this.travelled && (this.checkpointTime >= 120 || !moved)) this.checkpoint()
+  }
+
+  private worldPose(moving: boolean): MovementPose | undefined {
+    if (!this.launch.remotePlayers || !isWorldLocation(this.location) || !this.player) return
+    return { x: this.player.position.x, y: this.player.position.y, location: this.location, facing: this.player.direction, moving }
   }
 
   private checkpoint() {
@@ -201,6 +268,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     let closest: Hotspot | null = null
     let distance = Infinity
     for (const hotspot of this.world.hotspots) {
+      if (this.launch.interactions && !this.launch.interactions.includes(hotspot.id)) continue
       const candidate = Math.hypot(hotspot.at.x - x, hotspot.at.y - y)
       if (candidate <= hotspot.radius && candidate < distance) {
         closest = hotspot
@@ -209,6 +277,12 @@ export abstract class ExplorationScene extends Phaser.Scene {
     }
     if (closest?.id !== this.nearby?.id) {
       this.nearby = closest
+      this.evidenceGlint?.clear()
+      if (closest && isEvidenceHotspot(closest.id)) {
+        const { x, y } = closest.at
+        const point = project(x, y, 1)
+        this.evidenceGlint?.setDepth(depthAt(x, y) - .5).fillStyle(0xffdf96, .78).fillEllipse(point.x, point.y, 8, 4)
+      }
       this.launch.bridge.emit('proximity', closest)
     }
   }
@@ -217,7 +291,10 @@ export abstract class ExplorationScene extends Phaser.Scene {
     if (this.locked || this.transitioning || !this.nearby) return
     if (this.travelled) this.checkpoint()
     const { id } = this.nearby
-    if (id === 'enter') this.changeLocation('Minimart', SHOP_SPAWN)
+    if (this.launch.remotePlayers && (id === 'enter' || id === 'exit')) {
+      const pose = this.worldPose(false)
+      if (pose) this.launch.bridge.emit('doorRequest', { door: id, pose })
+    } else if (id === 'enter') this.changeLocation('Minimart', SHOP_SPAWN)
     else if (id === 'exit') this.changeLocation('Neighbourhood', SHOP_DOOR)
     else this.launch.bridge.emit('interact', id)
   }

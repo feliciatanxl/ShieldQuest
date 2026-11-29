@@ -28,15 +28,19 @@ export function DialogueBox({ id, choice, onChoice, onClose }: {
   const { name, text } = dialogue[id]
   const consequence = id === 'jun' && choice ? responses[choice].consequence : null
   return <Modal title={name} onClose={onClose}>
-    <div className="dialogue-line">
-      <span className="dialogue-portrait"><AvatarSprite avatar={residents[id]} /></span>
-      <p>{text}</p>
-    </div>
+    <DialogueLine portrait={id} text={text} />
     {consequence && <p className="jun-consequence" role="status">{consequence}</p>}
     {id === 'jun' && !choice ? <div className="jun-choices" aria-label="Choose a response">
       {choiceIds.map(option => <Button key={option} className="secondary" onClick={() => onChoice(option)}>{responses[option].label}</Button>)}
     </div> : <div className="modal-actions"><Button className="primary" onClick={onClose}><Check size={17} /> Done</Button></div>}
   </Modal>
+}
+
+export function DialogueLine({ portrait, text }: { portrait?: ResidentId; text: string }) {
+  return <div className="dialogue-line">
+    {portrait && <span className="dialogue-portrait"><AvatarSprite avatar={residents[portrait]} /></span>}
+    <p>{text}</p>
+  </div>
 }
 
 function AreaMap({ save }: { save: Save }) {

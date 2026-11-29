@@ -6,6 +6,7 @@ import {
 } from '../state/leadTheRightChoice'
 import { AvatarSprite } from './AvatarSprite'
 import { canReviewShieldAnswers } from './shieldFeedback'
+import { ShieldChoices } from './ShieldChoices'
 import { Button, Modal } from './ui'
 
 export function LeadTheRightChoiceChallenge({ result, postTestComplete = false, onSubmit, onClose }: {
@@ -66,11 +67,8 @@ export function LeadTheRightChoiceChallenge({ result, postTestComplete = false, 
                   <strong>{index + 1}. {slot.title}</strong>
                   <span>{selected ? <><Check size={15} /> {leadFragmentText(slot, selected)}</> : 'Choose a fragment'}</span>
                 </button>
-                {isOpen && <div className="ripple-options lead-options" role="group" aria-label={slot.title}>
-                  {slot.fragments.map((fragment, optionIndex) => <button type="button" key={fragment.id}
-                    aria-pressed={selected === fragment.id} autoFocus={selected === fragment.id || (!selected && optionIndex === 0)}
-                    onClick={() => choose(slot.id, fragment.id)}>{fragment.text}</button>)}
-                </div>}
+                {isOpen && <ShieldChoices label={slot.title} options={slot.fragments} selected={selected}
+                  onChoose={fragment => choose(slot.id, fragment)} />}
               </section>
             })}
           </div>}

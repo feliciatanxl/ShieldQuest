@@ -30,4 +30,15 @@ export class MemoryStore implements Store {
     this.counters.set(key, count + 1)
     return true
   }
+
+  sweepExpired(now = Date.now()) {
+    const removed: Record<string, number> = {}
+    for (const [key, item] of this.records) {
+      if (item.ttl === undefined || item.ttl > Math.floor(now / 1000)) continue
+      this.records.delete(key)
+      removed[item.kind] = (removed[item.kind] ?? 0) + 1
+    }
+    if (this.window < Math.floor(now / 60_000)) this.counters.clear()
+    return removed
+  }
 }

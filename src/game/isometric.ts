@@ -18,7 +18,7 @@ export function screenMovement(x: number, y: number, strength: number): Point {
 }
 
 export type Footprint = { x: number; y: number; w: number; d: number }
-const PLAYER_RADIUS = 0.17
+export const PLAYER_RADIUS = 0.17
 
 export function canStand(point: Point, size: Point, scenery: Footprint[]) {
   const { x, y } = point

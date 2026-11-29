@@ -28,6 +28,64 @@ The prototype saves your avatar, position, settings, and tutorial progress in th
 
 Open `src/game/maps/neighbourhood.tmj` in Tiled to edit the 64×32 isometric ground and scenery footprints. Phaser draws the original scenery from the map's object types.
 
+## Story chapters
+
+Enter the game and open **Menu → Story Chapters → Chapter 1 — The Minimart Mystery**. Choose **Relaxed** for elapsed time with no limit, **Normal** for 15 minutes, or **Challenge** for 10 minutes, then select **Play Solo**.
+
+Press **Continue** to advance each scene with the mouse, touch, Enter, or Space. At the end of the shopkeeper's briefing, the timer appears and the investigation and witness objectives become active. Walk to contextual prompts to inspect evidence or interview witnesses. Use **Notebook** to review sources, see open questions, and reconstruct the incident.
+
+You can keep exploring after the timer expires. Filing the investigation report stops the clock and starts the ending. The completion screen shows the report, final time, evidence and SHIELD activities, then offers **Return to Neighbourhood** or **Replay Chapter**. An opening or ending you have already watched can be skipped on replay. The game saves completion history separately from neighbourhood progress and assessments.
+
+Two to four players can play Chapter 1 together. The host chooses the team difficulty. Advance shared cinematics together, then split up to inspect records and talk to witnesses. Open **Team Activity** to compare assigned clues, build shared boards and submit private SHIELD responses. Discoveries appear in **Notebook**, and **Team** shows each player’s location. After a refresh, choose **Resume Room** from the same chapter picker in the same tab. See the [lobby setup](infra/multiplayer/README.md) and [Chapter 1 walkthrough](infra/multiplayer/CHAPTER-1-COMPLETION.md).
+
+Chapter completions earn Guardian XP and Guardian Coins. Open **Menu → Guardian Profile** to see your rank, progress towards the next level, balance, chapter history and recent rewards. See the [progression and reward guide](infra/multiplayer/GUARDIAN-PROGRESSION.md).
+
+Open **Menu → Guardian Shop** to preview, purchase and equip cosmetics. Chapter 1 remains available to replay, and the chapter picker shows coming-soon content separately. See the [shop, wardrobe and chapter access guide](infra/multiplayer/COSMETICS-AND-CHAPTER-ACCESS.md).
+
+For supervised sessions, students can choose **Join Classroom** on the main menu, enter the facilitator’s code and select a team. Keep the same tab for reconnection. Organisers can open **Facilitator** with a server-issued credential to manage admission, monitor teams and release interrupted roles. See the [classroom operations guide](infra/multiplayer/README.md#phase-5e2-classroom-admission-and-facilitator-controls).
+
+Classroom runs include an independent **Classroom assessment** with one submission per SHIELD competency. Solo and cooperative story activities remain available for practice. Facilitators can open **Assessment results** for classroom participation, first-attempt mastery and separate individual and team CSVs. See the [assessment and reporting guide](infra/multiplayer/README.md#phase-5e3-assessment-integrity-and-reporting).
+
+The [staging verification report](infra/multiplayer/STAGING-VERIFICATION.md) documents the complete Chapter 1 classroom benchmarks, the Singapore cost model and device checks. The [AWS staging runbook](infra/multiplayer/STAGING-RUNBOOK.md) covers deployment, monitoring and recovery. The [school outreach runbook](infra/multiplayer/SCHOOL-RUNBOOK.md) covers facilitator operations and school-network preparation.
+
+### Chapter 1 walkthrough
+
+<details>
+<summary>Show the evidence locations and puzzle solutions</summary>
+
+1. Read the **stock ledger** beside the shopkeeper and inspect the **empty collectible display** from the entrance side of the centre aisle. Inspect the **checkout receipt log** on the customer side of the counter after reading the ledger. Read the **incident note** near the welcome mat after inspecting the display.
+2. Open **Notebook → Evidence → Sort the case notes**. Sort the empty display as a firsthand observation, the three case documents as relevant records, the snack purchase as irrelevant on its own, and separate the rumour from the assumption. The dropped **Kopi Corner receipt** and **Auntie May’s account** are optional sources.
+3. Speak to **Jun** in the shelf aisle. Pause and check the facts instead of acting on his suggestion. Speak to him again to ask when he saw the pin, what he heard, and why he felt pressured to agree. Ask the **shopkeeper** about the stock check after collecting the ledger, receipt log, and incident note. Open **Notebook → Witnesses → Trace the pressure**. Jun's friends framed loyalty as agreeing with and repeating the accusation. After submitting, close the activity to see the clarification cutscene. The clock pauses and the clarification goes into the notebook.
+4. Open the notebook timeline. Order the cards **2:00 display stock entry → 2:10 snack sale → 2:15 Jun saw the pin → 2:20 empty stand noticed → 2:25 stock check**. Drag cards or select two to swap them. Check the order, then choose **Map the ripples**. Pair a direct challenge with tension and reduced safety, sharing with a wider audience and reputational harm, and private reporting with checking records and documenting follow-up.
+5. Return to **Jun** to build a reply with a respectful opening, a factual alternative, and a private next step. This unlocks the evidence board. Include the **display, ledger, checkout log, and incident note**. Link the display and ledger by stock code and the checkout log and incident note by the record checked. Sort **the pin is unaccounted for** as Supported. Sort **someone near the display must have taken it** and **the rumour proves theft** as Unproven.
+6. Review the board and choose **Prepare the investigation report**. Choose a private report to the shopkeeper, state what the records establish and what remains unknown, and leave the follow-up with staff. Filing the report stops the clock and leaves the case ready for its ending. An unsuccessful assessment still advances the story because the shopkeeper files the verified case with a safe follow-up. Incorrect responses give feedback and remain in the individual record.
+
+</details>
+
+Evidence locations, dependencies, witness answers, story gates, and puzzle rules are authored in [minimartInvestigation.ts](src/chapters/minimartInvestigation.ts). The [investigation reducer](src/chapters/investigation.ts) records stable source IDs, checks prerequisites, and keeps a copy of each puzzle's first submitted response. The notebook and puzzles share that run state. The case uses the existing maps, fixtures and avatars. A proximity glint identifies the current evidence prompt, and no additional art or audio is required.
+
+### Chapter 1 SHIELD scoring
+
+| Competency | Chapter scoring |
+| --- | --- |
+| S | Classify all displayed cards, including any applicable optional sources. At least six correct, the four core case observations and records correctly classified, and no more than one false alarm marked as a fact or relevant record. The minimum adapts the legacy observation and false-alarm rule to a five-category sort. |
+| H | Choose the calm response that checks facts and avoids an unsupported confrontation or accusation. |
+| I | Identify all three parts of Jun's account: friends, a loyalty test, and pressure to endorse and repeat the accusation. |
+| E | At least four of six correct links, using each card once in its bank. In the legacy three-chain design, two complete chains imply a third because both banks are one-use permutations. The legacy scoring and past results retain their existing rules. |
+| L | Supply all three parts of a respectful, constructive reply with a safe next action. |
+| D | After a validated evidence board, select an appropriate private channel, wording that preserves uncertainty, and a safe follow-up. |
+
+Chapter assessment content and prerequisites live in [minimartShield.ts](src/chapters/minimartShield.ts). Each valid first submission advances its story beat regardless of score. Practice attempts are numbered separately and leave the original responses and score intact. **SHIELD** shows activity status, individual results, and records from earlier local runs. Records use chapter-specific assessment IDs and random run IDs with no names. Refreshing or starting another run preserves browser-local assessment history; the investigation itself starts fresh. The final ending, rewards, and unlocking are later phases.
+
+### Authoring a cutscene
+
+1. Add a `CutsceneDefinition` next to the chapter content. Use a unique ID in that chapter, set its kind, and list the actions in playback order. See [the minimart opening](src/chapters/minimartOpening.ts) for a working example.
+2. Add the definition to the chapter's `cutscenes` and set `openingCutscene` to the opening ID. Opening playback uses the chapter's starting Phaser location. For an investigation cutscene, configure its location, prerequisite objectives, and completion event in `investigation.midStory`.
+3. Use `dialogue`, `narration` and `title` for player-advanced cues. Camera targets can be a map point, actor or hotspot. Use existing resident IDs, the player, or declare temporary extras using existing avatar presets. A `sound` action accepts an existing Phaser audio cache key and is silent when the asset is unavailable.
+4. Use `story` to record a fact that can change objectives or dialogue, or `objective` to complete a specific active objective. These actions run in order even when the cutscene is skipped. Increase the cutscene's `revision` when its edit should require players to watch it again.
+
+The opening uses the original minimart art and avatar animations. The unnamed figure is a temporary silhouette rendered from an existing avatar preset. No audio is required for this sequence.
+
 ## Explore Sunshine Minimart
 
 Find the teal minimart beside Kopi Corner. Approach its door and press E or select **Enter Sunshine Minimart**. Inside, look for gold floor markers to inspect five clues, check the **Evidence board** from your Pack, and speak to Jun and the cashier. Follow the green mat to the **Leave Sunshine Minimart** prompt to return to the estate.

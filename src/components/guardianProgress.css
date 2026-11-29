@@ -1,0 +1,38 @@
+.guardian-xp {
+  display: block;
+  width: 100%;
+  height: 9px;
+  margin: 3px 0;
+  accent-color: #d2a64e;
+}
+
+.guardian-status { display: grid; gap: 3px; min-height: 44px; padding: 6px 9px; text-align: left; cursor: pointer; }
+.guardian-status span { display: flex; align-items: center; gap: 4px; font-size: .83rem; }
+.guardian-profile-hero { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 15px; }
+.guardian-profile-hero svg, .guardian-profile-hero canvas { max-width: 100%; }
+.guardian-profile-hero p { margin: 7px 0; }
+.guardian-profile-picker { display: grid; gap: 4px; }
+.guardian-profile-picker select { min-height: 44px; }
+.guardian-profile li { margin-bottom: 5px; }
+.guardian-reward { padding: 12px; margin-top: 12px; border: 1px solid #9a8865; border-radius: 10px; background: #24312b; }
+.guardian-reward h2 { display: flex; align-items: center; gap: 8px; color: #f4d893; }
+.guardian-reward dl { margin: 8px 0; }
+.guardian-reward dl div { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.guardian-reward dd { margin: 0; }
+.guardian-reward-total, .guardian-level-up { color: #f4d893; font-weight: 700; }
+.guardian-reward .button { min-height: 44px; }
+.chapter-player-coins { display: flex; align-items: center; gap: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .guardian-reward-animate { animation: guardian-reward-arrive 700ms ease-out both; }
+  .guardian-reward-animate .guardian-xp { animation: guardian-xp-reveal 580ms ease-out both; transform-origin: left; }
+  .guardian-reward-animate .guardian-level-up { animation: guardian-reward-arrive 520ms ease-out both; }
+}
+
+@keyframes guardian-reward-arrive {
+  from { opacity: .72; transform: translateY(5px); }
+}
+
+@keyframes guardian-xp-reveal {
+  from { transform: scaleX(.08); }
+}

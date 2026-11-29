@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Backpack, ChevronDown, ClipboardList, Compass, DoorOpen, Gamepad2, Map, Play, RotateCcw, Save as SaveIcon, Settings, Shield, Shirt, Users } from 'lucide-react'
+import { Backpack, BookOpen, ChevronDown, ClipboardList, Compass, DoorOpen, Gamepad2, Map, Play, RotateCcw, Save as SaveIcon, Settings, Shield, Shirt, Users } from 'lucide-react'
 import type { Save } from '../state/saveGame'
 import { guardians } from '../state/guardians'
 import { currentObjective, objectiveDetails } from './GameHUD'
@@ -16,13 +16,16 @@ const shortcuts = [
   { key: 'settings', icon: Settings, label: 'Settings', detail: 'Motion and display' },
 ] as const
 
-export function QuickMenu({ save, onClose, onOpen, onCheckpoint, onReturn, onReturnToNeighbourhood }: {
+export function QuickMenu({ save, onClose, onOpen, onCheckpoint, onReturn, onReturnToNeighbourhood, onChapters, onProfile, onShop }: {
   save: Save
   onClose: () => void
   onOpen: (panel: GamePanelView) => void
   onCheckpoint: () => boolean
   onReturn: () => void
   onReturnToNeighbourhood: () => void
+  onChapters: () => void
+  onProfile: () => void
+  onShop: () => void
 }) {
   const [feedback, setFeedback] = useState('')
   const house = save.scene === 'House'
@@ -38,6 +41,18 @@ export function QuickMenu({ save, onClose, onOpen, onCheckpoint, onReturn, onRet
       <p>{objectiveDetails(save)}</p>
     </details>
     <nav className="quick-shortcuts" aria-label="Game shortcuts">
+      <button className="quick-card" type="button" onClick={onChapters}>
+        <span className="quick-icon"><BookOpen size={21} aria-hidden="true" /></span>
+        <span className="quick-card-copy"><strong>Story Chapters</strong></span>
+      </button>
+      <button className="quick-card" type="button" onClick={onProfile}>
+        <span className="quick-icon"><Shield size={21} aria-hidden="true" /></span>
+        <span className="quick-card-copy"><strong>Guardian Profile</strong></span>
+      </button>
+      <button className="quick-card" type="button" onClick={onShop}>
+        <span className="quick-icon"><SaveIcon size={21} aria-hidden="true" /></span>
+        <span className="quick-card-copy"><strong>Guardian Shop</strong></span>
+      </button>
       {shortcuts.map(({ key, icon: Icon, label, detail }) => {
         const open = key === 'friends' ? undefined : () => onOpen(key)
         const status = key === 'guardians' ? `${save.collectedGuardians.length} of ${guardians.length} collected`

@@ -13,3 +13,10 @@ export const plants = [
 ]
 
 export const shopFixtures = [...shelfRows, fridge, checkout, display, bag, ...plants]
+import { residentFootprint } from './mapData'
+
+export const shopResidents = { jun: { x: 4.83, y: 3.31 }, cashier: { x: 8.77, y: 4.32 } }
+export const shopCollisions = [
+  { x: 0, y: 0, w: 10, d: .14 }, { x: 0, y: 0, w: .14, d: 8 },
+  ...shopFixtures, ...Object.values(shopResidents).map(residentFootprint),
+]

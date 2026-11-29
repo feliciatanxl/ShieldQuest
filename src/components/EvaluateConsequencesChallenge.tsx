@@ -5,6 +5,7 @@ import {
   shuffledConsequenceIds, type ConsequenceMatch, type ConsequenceStage, type ConsequencesResult, type DecisionId,
 } from '../state/evaluateConsequences'
 import { canReviewShieldAnswers } from './shieldFeedback'
+import { assignOneUse } from '../state/shieldMatching'
 import { Button, Modal } from './ui'
 
 type Draft = Partial<Pick<ConsequenceMatch, 'immediate' | 'later'>>
@@ -38,11 +39,12 @@ export function EvaluateConsequencesChallenge({ result, postTestComplete = false
   }
 
   function choose<Stage extends ConsequenceStage>(decisionId: DecisionId, stage: Stage, value: NonNullable<Draft[Stage]>) {
-    const owner = matchedDecision(draft, stage, value)
-    const replaced = draft[decisionId]?.[stage]
+    const bank = Object.fromEntries(decisions.map(({ id }) => [id, draft[id]?.[stage]]))
+    const { next: assigned, owner: ownerId, replaced } = assignOneUse(bank, decisionId, value)
+    const owner = decisions.find(decision => decision.id === ownerId)
     const next = { ...draft, [decisionId]: { ...draft[decisionId], [stage]: value } }
     if (owner && owner.id !== decisionId) {
-      next[owner.id] = { ...draft[owner.id], [stage]: replaced }
+      next[owner.id] = { ...draft[owner.id], [stage]: assigned[owner.id] }
       setMatchMessage(replaced ? `Swapped matches with ${owner.label}.` : `Moved the match from ${owner.label}.`)
     } else {
       setMatchMessage('')

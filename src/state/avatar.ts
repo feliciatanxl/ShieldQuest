@@ -1,3 +1,5 @@
+import type { Equipment } from '../chapters/cosmetics'
+
 export const categories = {
   skin: { label: 'Skin tone', hint: 'Choose a skin tone for your character.', options: [
     ['Porcelain', '#f9dbc2'], ['Honey', '#edbb8e'], ['Warm tan', '#cf9367'], ['Copper', '#ac6e4c'], ['Deep', '#764834'],
@@ -23,7 +25,7 @@ export const categories = {
 } as const
 
 export type Category = keyof typeof categories
-export type Avatar = Record<Category, number>
+export type Avatar = Record<Category, number> & { cosmetics?: Equipment }
 export type Facing = 'front' | 'back' | 'left' | 'right'
 export const categoryKeys = Object.keys(categories) as Category[]
 export const presets: { name: string; avatar: Avatar }[] = [
@@ -33,9 +35,14 @@ export const presets: { name: string; avatar: Avatar }[] = [
 ]
 
 export function randomAvatar(): Avatar {
-  return Object.fromEntries(categoryKeys.map(key => [key, Math.floor(Math.random() * categories[key].options.length)])) as Avatar
+  return Object.fromEntries(categoryKeys.map(key => [key, Math.floor(Math.random() * categories[key].options.length)])) as Record<Category, number>
 }
 
 export function sameAvatar(first: Avatar, second: Avatar) {
   return categoryKeys.every(key => first[key] === second[key])
+}
+
+export function sameAppearance(first: Avatar, second: Avatar) {
+  return sameAvatar(first, second) && first.cosmetics?.headwear === second.cosmetics?.headwear &&
+    first.cosmetics?.carry === second.cosmetics?.carry && first.cosmetics?.top === second.cosmetics?.top
 }

@@ -1,10 +1,10 @@
 import type Phaser from 'phaser'
 import type { Hotspot } from './events'
 import type { Point } from '../state/saveGame'
-import { HOUSE_DOOR, SHOP_DOOR } from './locations'
+import { HOUSE_DOOR, SHOP_DOOR, SHOP_DOOR_RADIUS } from './locations'
 import { type Footprint } from './isometric'
 import { groundColors, neighbourhood, type MapProp } from './maps'
-import { isResident } from './residentData'
+import { neighbourhoodCollisions } from './mapData'
 import { bench, block, box, floor, front, lamp, planter, poly, prop, shelter, shop, tree } from './worldArt'
 import { houseExterior } from './houseArt'
 
@@ -118,16 +118,7 @@ export function createWorld(scene: Phaser.Scene): WorldLayout {
     const id = kind as keyof typeof labels
     return { id, label: labels[id], at: { x, y }, radius: .95 }
   })
-  const collisions = map.props.filter(p => p.w > 0 && p.d > 0 && p.kind !== 'shelter' && p.kind !== 'bus')
-  for (const p of map.props.filter(p => p.kind === 'shelter' || p.kind === 'bus')) {
-    for (const x of [p.x, p.x + p.w - .13]) {
-      for (const y of [p.y, p.y + p.d - .13]) collisions.push({ ...p, x, y, w: .13, d: .13 })
-    }
-  }
-  for (const { id, at } of hotspots) {
-    if (isResident(id)) collisions.push({ kind: 'npc', name: id, x: at.x - .13, y: at.y - .13, w: .26, d: .26, properties: {} })
-  }
-  hotspots.push({ id: 'enter', label: 'Enter Sunshine Minimart', at: SHOP_DOOR, radius: .82 })
+  hotspots.push({ id: 'enter', label: 'Enter Sunshine Minimart', at: SHOP_DOOR, radius: SHOP_DOOR_RADIUS })
   hotspots.push({ id: 'house-entrance', label: 'Visit The Mysterious House', at: HOUSE_DOOR, radius: .93 })
-  return { hotspots, collisions: collisions as Footprint[], size: map.size }
+  return { hotspots, collisions: neighbourhoodCollisions(map.props), size: map.size }
 }

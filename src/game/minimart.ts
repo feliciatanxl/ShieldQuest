@@ -2,8 +2,8 @@ import type Phaser from 'phaser'
 import { clues, isClue } from '../state/investigation'
 import type { Hotspot } from './events'
 import type { Footprint } from './isometric'
-import { SHOP_SIZE } from './locations'
-import { bag, checkout, display, fridge, plants, shelfRows, shopFixtures } from './minimartLayout'
+import { SHOP_DOOR_RADIUS, SHOP_EXIT, SHOP_SIZE } from './locations'
+import { bag, checkout, display, fridge, plants, shelfRows, shopCollisions, shopResidents } from './minimartLayout'
 import type { WorldLayout } from './world'
 import { box, floor, front, letterSign, planter, prop, side } from './worldArt'
 
@@ -13,9 +13,9 @@ const hotspots = ([
   { id: 'bag', at: { x: 4.67, y: 5.0 }, radius: .68, label: '' },
   { id: 'counter', at: { x: 8.43, y: 6.13 }, radius: .73, label: '' },
   { id: 'entrance', at: { x: 7.04, y: 7.18 }, radius: .82, label: '' },
-  { id: 'jun', at: { x: 4.83, y: 3.31 }, radius: .87, label: 'Talk to Jun' },
-  { id: 'cashier', at: { x: 8.77, y: 4.32 }, radius: .95, label: 'Talk to the cashier' },
-  { id: 'exit', at: { x: 8.53, y: 7.66 }, radius: .82, label: 'Leave Sunshine Minimart' },
+  { id: 'jun', at: shopResidents.jun, radius: .87, label: 'Talk to Jun' },
+  { id: 'cashier', at: shopResidents.cashier, radius: .95, label: 'Talk to the cashier' },
+  { id: 'exit', at: SHOP_EXIT, radius: SHOP_DOOR_RADIUS, label: 'Leave Sunshine Minimart' },
 ] satisfies Hotspot[]).map(spot => isClue(spot.id) ? { ...spot, label: 'Inspect ' + clues[spot.id].title.toLowerCase() } : spot)
 
 const merchandise = ['#ed9e83', '#eec167', '#90bc9f', '#b4a0cb', '#f1d6a7', '#aed188']
@@ -93,7 +93,7 @@ function stockedUnit(scene: Phaser.Scene, footprint: Footprint, theme: number, c
   }
 }
 
-export function createMinimart(scene: Phaser.Scene): WorldLayout {
+export function createMinimart(scene: Phaser.Scene, showLegacyHints = true): WorldLayout {
   room(scene)
   stockedUnit(scene, fridge, 3, true)
   shelfRows.forEach((shelf, i) => stockedUnit(scene, shelf, i))
@@ -122,13 +122,10 @@ export function createMinimart(scene: Phaser.Scene): WorldLayout {
   plants.forEach(plant => prop(scene, plant, g => planter(g, plant.x, plant.y, plant.w)))
   const hints = scene.add.graphics().setDepth(-1)
   for (const { id, at: { x, y } } of hotspots) {
-    if (isClue(id)) {
+    if (showLegacyHints && isClue(id)) {
       floor(hints, x - .10, y - .10, .20, .20, '#936e62')
       floor(hints, x - .069, y - .069, .138, .138, '#ffe6a3')
     }
   }
-  const residentFootprints = hotspots.filter(({ id }) => id === 'jun' || id === 'cashier')
-    .map(({ at }) => ({ x: at.x - .13, y: at.y - .13, w: .26, d: .26 }))
-  const walls = [{ x: 0, y: 0, w: 10, d: .14 }, { x: 0, y: 0, w: .14, d: 8 }]
-  return { size: SHOP_SIZE, hotspots, collisions: [...walls, ...shopFixtures, ...residentFootprints] }
+  return { size: SHOP_SIZE, hotspots, collisions: shopCollisions }
 }

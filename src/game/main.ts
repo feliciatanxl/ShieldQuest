@@ -20,7 +20,9 @@ export function mountGame(parent: HTMLElement, launch: Launch) {
     roundPixels: true,
     banner: false,
     input: { mouse: false, touch: false, keyboard: !launch.preview },
-    scale: { mode: Phaser.Scale.RESIZE, width: parent.clientWidth, height: parent.clientHeight },
+    // Reconnect and backgrounding can temporarily collapse the host. Keep the framebuffer nonzero.
+    scale: { mode: Phaser.Scale.RESIZE, width: Math.max(1, parent.clientWidth), height: Math.max(1, parent.clientHeight),
+      min: { width: 1, height: 1 } },
     scene: [first, ...Object.values(scenes).filter(scene => scene !== first)],
     callbacks: {
       postBoot: booted => {

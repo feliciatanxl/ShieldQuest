@@ -1,8 +1,9 @@
 import { BookOpen, Database, MapPin, Play, Sparkles } from 'lucide-react'
 import { Button, ShieldMark } from './ui'
 
-export function MainMenu({ canContinue, storageAvailable, onStart, onContinue }: {
+export function MainMenu({ canContinue, storageAvailable, onStart, onContinue, onClassroom, onFacilitator }: {
   canContinue: boolean; storageAvailable: boolean; onStart: () => void; onContinue: () => void
+  onClassroom?: () => void; onFacilitator?: () => void
 }) {
   return <main className="main-menu">
     <header className="menu-masthead">
@@ -20,6 +21,10 @@ export function MainMenu({ canContinue, storageAvailable, onStart, onContinue }:
           <Button className="primary" onClick={onStart}><Play size={18} fill="currentColor" /> Start new game</Button>
           <Button className="outline" disabled={!canContinue} onClick={onContinue}><BookOpen size={17} /> Continue</Button>
         </div>
+        {onClassroom && <div className="menu-classroom-actions">
+          <Button className="outline" onClick={onClassroom}>Join Classroom</Button>
+          <Button className="outline" onClick={onFacilitator}>Facilitator</Button>
+        </div>}
         <p className="save-note"><Database size={14} /> {storageAvailable ? 'Prototype progress is stored in this browser.' : 'Browser storage is unavailable.'}</p>
       </section>
     </div>

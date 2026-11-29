@@ -3,11 +3,28 @@ import { categories, type Avatar, type Facing } from '../state/avatar'
 export const AVATAR_WIDTH = 32
 export const AVATAR_HEIGHT = 40
 
-export function drawAvatar(ctx: CanvasRenderingContext2D, avatar: Avatar, facing: Facing = 'front', frame = 0) {
+export interface AvatarPainter {
+  fillStyle: string | object
+  strokeStyle: string | object
+  lineWidth: number
+  clearRect(x: number, y: number, width: number, height: number): void
+  fillRect(x: number, y: number, width: number, height: number): void
+  strokeRect(x: number, y: number, width: number, height: number): void
+  translate(x: number, y: number): void
+  scale(x: number, y: number): void
+  save(): void
+  restore(): void
+}
+
+export function drawAvatar(ctx: AvatarPainter, avatar: Avatar, facing: Facing = 'front', frame = 0) {
   const shade = '#242b39'
   const skin = categories.skin.options[avatar.skin][1]
   const hair = categories.hair.options[avatar.hair][1]
-  const top = categories.top.options[avatar.top][1]
+  const jacket = avatar.cosmetics?.top === 'guardian-jacket'
+  const satchel = avatar.cosmetics?.carry === 'trail-satchel'
+  const cap = avatar.cosmetics?.headwear === 'neighbourhood-cap'
+  const top = jacket ? '#414e82' : categories.top.options[avatar.top][1]
+  const accessory = satchel ? 1 : avatar.accessory
   const bottom = categories.bottom.options[avatar.bottom][1]
   const shoe = categories.shoes.options[avatar.shoes][1]
   const side = facing === 'left' || facing === 'right'
@@ -43,13 +60,17 @@ export function drawAvatar(ctx: CanvasRenderingContext2D, avatar: Avatar, facing
   rect(side ? 16 : 6, 22 + (side ? Math.sign(step) : 0), 4, 3, top)
   if (!side) rect(22, 22 - Math.sign(step), 4, 3, top)
 
-  if (avatar.accessory === 1) {
+  if (jacket) {
+    rect(side ? 18 : 15, 20, 2, 9, '#eac575')
+    rect(side ? 12 : 9, 28, side ? 9 : 14, 1, '#d4af65')
+  }
+  if (accessory === 1) {
     for (let i = 0; i < 8; i++) rect(10 + i, 20 + i, 2, 1, '#efd49a')
-    outlined(side ? 16 : 18, 25, 7, 6, '#be7953')
+    outlined(side ? 16 : 18, 25, 7, 6, satchel ? '#856392' : '#be7953')
     rect(side ? 19 : 21, 27, 1, 1, '#f9d775')
   }
   if (avatar.style === 1) outlined(6, 8, 20, 13, hair)
-  if (avatar.style === 2) outlined(11, 0, 10, 7, hair)
+  if (avatar.style === 2 && !cap) outlined(11, 0, 10, 7, hair)
   outlined(side ? 8 : 7, 5, side ? 18 : 18, 16, back ? hair : skin)
   if (!back) {
     rect(side ? 9 : 7, 13, 3, 4, skin)
@@ -72,7 +93,7 @@ export function drawAvatar(ctx: CanvasRenderingContext2D, avatar: Avatar, facing
       rect(19, 10, 5, 3, hair)
       rect(20, 4, 3, 2, '#ffffff24')
     }
-    if (avatar.accessory === 2) {
+    if (accessory === 2) {
       ctx.strokeStyle = shade
       ctx.lineWidth = 1
       ctx.strokeRect(side ? 18.5 : 9.5, 12.5, 5, 4)
@@ -81,7 +102,13 @@ export function drawAvatar(ctx: CanvasRenderingContext2D, avatar: Avatar, facing
         rect(15, 14, 3, 1, shade)
       }
     }
-    if (avatar.accessory === 3) rect(19, 8, 4, 2, '#ffd47c')
+    if (accessory === 3) rect(19, 8, 4, 2, '#ffd47c')
+  }
+  if (cap) {
+    outlined(6, 2, 20, 8, '#28786d')
+    rect(10, 4, 8, 1, '#6bb7a3')
+    rect(side ? 17 : 6, 8, side ? 12 : 20, 2, '#e3b46a')
+    if (back) rect(13, 7, 6, 2, '#c08f57')
   }
   ctx.restore()
 }

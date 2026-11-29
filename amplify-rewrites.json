@@ -1,0 +1,7 @@
+[
+  {
+    "source": "</^\\/(?!assets(?:\\/|$)|\\.well-known(?:\\/|$))[^.]*$/>",
+    "status": "200",
+    "target": "/index.html"
+  }
+]

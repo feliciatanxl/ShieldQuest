@@ -5,6 +5,7 @@ import {
 } from '../state/defendYourCommunity'
 import { shuffleOptions } from '../state/shield'
 import { canReviewShieldAnswers } from './shieldFeedback'
+import { ShieldChoices } from './ShieldChoices'
 import { Button, Modal } from './ui'
 
 export function DefendYourCommunityChallenge({ result, postTestComplete = false, onSubmit, onClose }: {
@@ -60,11 +61,8 @@ export function DefendYourCommunityChallenge({ result, postTestComplete = false,
                 <strong>{index + 1}. {stage.title}</strong>
                 <span>{selected ? <><Check size={15} /> {stage.options.find(option => option.id === selected)?.text}</> : stage.question}</span>
               </button>
-              {isOpen && <div className="ripple-options lead-options" role="group" aria-label={stage.title}>
-                {stage.options.map((option, optionIndex) => <button type="button" key={option.id}
-                  aria-pressed={option.id === selected} autoFocus={option.id === selected || (!selected && optionIndex === 0)}
-                  onClick={() => choose(stage.id, option.id)}>{option.text}</button>)}
-              </div>}
+              {isOpen && <ShieldChoices label={stage.title} options={stage.options} selected={selected}
+                onChoose={option => choose(stage.id, option)} />}
             </section>
           })}
         </div>}

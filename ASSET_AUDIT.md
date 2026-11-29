@@ -1,5 +1,7 @@
 # ShieldQuest visual asset audit
 
+Phase 7A adds hosted third-party notices and updates the release findings in [Staging verification](infra/multiplayer/STAGING-VERIFICATION.md#assets-and-licensing). The inventory below records the earlier audit snapshot.
+
 **Scope** · 20 November 2026 · `feature/landing-page` working tree on commit `0a6f3e3`, including the uncommitted prototype and the existing browser build. The main inventory covers assets referenced by the active game and the Tiled editor map. The history section records assets from the preceding app snapshot that could be reintroduced later.
 
 **Result** · The active characters and scenery are drawn from local code and map data. The dependency fonts and icons have identified upstream licences. The release gaps are missing third-party notice texts in the inspected output and incomplete records for the reference material that informed the UI. Press Start 2P has a documented commercial-game glyph lineage and warrants review despite the distributed font’s OFL licence. The inspected current game code showed no imported commercial-game sprite, tile sheet, or texture. This audit documents observable provenance and licence terms. It does not establish chain of title or legal clearance.

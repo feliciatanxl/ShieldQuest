@@ -13,7 +13,7 @@ export class MinimartScene extends ExplorationScene {
 
   protected createWorld() {
     this.cameras.main.setBackgroundColor(SHOP_BACKGROUND)
-    return createMinimart(this)
+    return createMinimart(this, !this.launch.chapterHotspots)
   }
 
   protected layout() {

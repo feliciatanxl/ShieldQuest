@@ -5,7 +5,15 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
+    "test:classroom-local": "node test/classroom-local.mjs",
+    "test:assessment-bundle": "tsx test/assessment-bundle.ts",
+    "load": "tsx load/run.ts",
+    "load:browser": "tsx load/browser.ts",
+    "load:purchase": "tsx load/purchase.ts",
+    "cost": "tsx load/cost.ts",
+    "hosting": "tsx src/hosting.ts",
     "local": "tsx src/local.ts",
+    "facilitator": "tsx src/facilitatorAdmin.ts",
     "cdk": "cdk"
   },
   "dependencies": {

@@ -1,33 +1,31 @@
-import { randomUUID } from 'node:crypto'
-import { WebSocket, WebSocketServer } from 'ws'
-import { LobbyService } from './service'
 import { MemoryStore } from './memory'
+import { chapterRecoverySetting } from './recovery'
+import { classroomRateSettings, issueFacilitator, resultRetentionDays } from './classroomModel'
+import { classroomSecretPattern } from '../../../src/multiplayer/classroom'
+import { replace } from './model'
+import { openLocalLobby } from './localServer'
 
 const origins = new Set((process.env.LOCAL_LOBBY_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173').split(','))
-const sockets = new Map<string, WebSocket>()
-const service = new LobbyService(new MemoryStore(), async (id, event) => {
-  const socket = sockets.get(id)
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(event))
+const fixture = process.env.LOCAL_CHAPTER_FIXTURE || undefined
+if (fixture !== undefined && fixture !== 'clarification' && fixture !== 'clarification-overtime') throw new Error('Unknown local chapter fixture.')
+const store = new MemoryStore()
+for (const secret of (process.env.LOCAL_FACILITATOR_TOKENS ?? '').split(',').filter(Boolean)) {
+  if (!classroomSecretPattern.test(secret)) throw new Error('Each local facilitator token must be a 32-byte base64url secret.')
+  const { grant } = issueFacilitator(Date.now() + 3 * 60 * 60_000, [], secret)
+  if (!await store.commit([replace(undefined, grant)])) throw new Error('Duplicate local facilitator token.')
+}
+const server = openLocalLobby({
+  store, origins, fixture, port: Number(process.env.LOCAL_LOBBY_PORT ?? 8787),
+  recoveryMs: chapterRecoverySetting(process.env.CHAPTER_RECOVERY_SECONDS),
+  rates: classroomRateSettings(process.env.CLASSROOM_RATES),
+  audit: (event, fields) => console.info(JSON.stringify({ event, ...fields })),
+  retentionDays: resultRetentionDays(process.env.ASSESSMENT_RETENTION_DAYS),
 })
-const server = new WebSocketServer({
-  host: '127.0.0.1', port: Number(process.env.LOCAL_LOBBY_PORT ?? 8787), maxPayload: 2048,
-  verifyClient: (info, done) => {
-    void service.allowConnect(info.origin, info.req.socket.remoteAddress ?? '', origins)
-      .then(allowed => done(allowed, allowed ? 200 : 403))
-      .catch(() => done(false, 500))
-  },
-})
-
-server.on('connection', socket => {
-  const id = randomUUID()
-  sockets.set(id, socket)
-  socket.on('message', (data, binary) => { void service.message(id, binary ? '' : data.toString()).catch(() => socket.close(1011)) })
-  socket.on('close', () => {
-    sockets.delete(id)
-    void service.disconnect(id).catch(() => console.error('Local presence update failed.'))
-  })
-  socket.on('error', () => socket.close())
-})
+const cleanup = setInterval(() => {
+  const removed = store.sweepExpired()
+  if (Object.keys(removed).length) console.info(JSON.stringify({ event: 'local.ttl.swept', at: Date.now(), removed }))
+}, 30_000).unref()
+server.on('close', () => clearInterval(cleanup))
 server.on('listening', () => {
   console.log(`Local-only lobby server on ws://127.0.0.1:${(server.address() as { port: number }).port}`)
 })

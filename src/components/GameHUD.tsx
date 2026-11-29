@@ -14,6 +14,8 @@ import type { AvailableAssessment } from '../state/shield'
 import { AvatarSprite } from './AvatarSprite'
 import { Button } from './ui'
 import { VirtualJoystick } from './VirtualJoystick'
+import type { ProgressionProfile } from '../chapters/rewards'
+import { GuardianXP } from './GuardianProgress'
 
 export type GameTool = 'wardrobe' | 'pack' | 'settings' | 'map'
 export type Panel = GameTool | 'menu'
@@ -86,13 +88,13 @@ function Tutorial({ walked, onContinue, onSkip }: { walked: number; onContinue: 
   </section>
 }
 
-export function GameHUD({ save, nearby, transitioning, blocked, onAction, onPanel, onTutorial, onMove, onOpenAssessment }: {
+export function GameHUD({ save, progression, nearby, transitioning, blocked, onAction, onPanel, onTutorial, onMove, onOpenAssessment }: {
   save: Save; nearby: Hotspot | null; transitioning: boolean; blocked: boolean; onAction: () => void; onPanel: (panel: Panel) => void;
+  progression?: ProgressionProfile
   onTutorial: (status: 'done' | 'skipped') => void; onMove: (point: Point) => void
   onOpenAssessment: (competency: AvailableAssessment) => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  const xp = Math.round(save.walked / WALK_GOAL * 20)
   const indoors = save.scene === 'Minimart'
   const house = save.scene === 'House'
   const tutorial = save.tutorial === 'active' && !indoors && !house
@@ -101,13 +103,7 @@ export function GameHUD({ save, nearby, transitioning, blocked, onAction, onPane
   return <div className="hud" inert={transitioning}>
     <div className="hud-top">
       <div className="hud-left">
-        <section className="dark-panel player-card" aria-label="Player status">
-          <div className="portrait"><AvatarSprite avatar={save.avatar} /></div>
-          <div className="player-data">
-            <strong>PLAYER01</strong><span>LEVEL 01</span>
-            <div className="xp-bar" role="progressbar" aria-label="Experience" aria-valuenow={xp} aria-valuemin={0} aria-valuemax={100}><i style={{ width: xp + '%' }} /></div>
-          </div>
-        </section>
+        <PlayerStatus save={save} progression={progression} />
         <section className="objective dark-panel">
           <button type="button" className="objective-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
             <Compass size={20} /><span><small>CURRENT OBJECTIVE</small><strong>{currentObjective(save)}</strong></span><ChevronDown size={16} className={expanded ? 'rotated' : ''} />
@@ -139,7 +135,9 @@ export function GameHUD({ save, nearby, transitioning, blocked, onAction, onPane
         </section>
       </div>
       <div className="hud-centre dark-panel">
-        <div className="coin-total" aria-label={save.coins + ' coins'}><Coins size={21} /><strong>{save.coins}</strong></div>
+        <div className="coin-total" aria-label={`${progression?.coins ?? save.coins} Guardian Coins`}>
+          <Coins size={21} /><strong>{progression?.coins ?? save.coins}</strong>
+        </div>
         <button type="button" onClick={() => onPanel('wardrobe')} title="Wardrobe" aria-label="Wardrobe"><Shirt size={19} /><span>Wardrobe</span></button>
         <button type="button" onClick={() => onPanel('pack')} title={house ? 'House Inventory' : 'Pack'} aria-label={house ? 'House Inventory' : 'Pack'}>
           <Backpack size={19} /><span>{house ? 'Inventory' : 'Pack'}</span>
@@ -165,4 +163,16 @@ export function GameHUD({ save, nearby, transitioning, blocked, onAction, onPane
       {tutorial && <Tutorial walked={save.walked} onContinue={() => onTutorial('done')} onSkip={() => onTutorial('skipped')} />}
     </div>
   </div>
+}
+
+export function PlayerStatus({ save, progression, showCoins = false }: { save: Pick<Save, 'avatar' | 'coins'>; progression?: ProgressionProfile; showCoins?: boolean }) {
+  return <section className="dark-panel player-card" aria-label="Player status">
+    <div className="portrait"><AvatarSprite avatar={save.avatar} /></div>
+    <div className="player-data">
+      <GuardianXP xp={progression?.xp} />
+      {showCoins && <span className="chapter-player-coins" aria-label={`${progression?.coins ?? save.coins} Guardian Coins`}>
+        <Coins size={14} aria-hidden="true" /> {progression?.coins ?? save.coins}
+      </span>}
+    </div>
+  </section>
 }
